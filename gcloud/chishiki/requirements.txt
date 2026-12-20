@@ -1,2 +1,2 @@
 mwparserfromhell==0.7.2
-pyahocorasick==2.2.0
+pyahocorasick==2.3.1
