@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 355
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: 走らせる
         env:
           BUBUN: ${{ matrix.bubun }}/12
@@ -55,17 +57,22 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: kekka-*
           merge-multiple: true
           path: ${{ runner.temp }}/k
       - name: 枝 kekka へ
+        env:
+          SOURCE_REF: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -e
           ls "$RUNNER_TEMP/k" || { echo "結果なし"; exit 0; }
           git config user.name hakaru-bot; git config user.email hakaru-bot@users.noreply.github.com
           if git fetch -q origin kekka; then git checkout -q -B kekka origin/kekka; else git checkout -q --orphan kekka; git rm -rfq .; fi
           mkdir -p kekka; cp "$RUNNER_TEMP"/k/* kekka/
-          git add -f kekka; git commit -qm "kekka: run ${{ github.run_number }} (${{ github.ref_name }})" || { echo "変わりなし"; exit 0; }
+          git add -f kekka; git commit -qm "kekka: run $RUN_NUMBER ($SOURCE_REF)" || { echo "変わりなし"; exit 0; }
           git push -q origin kekka
