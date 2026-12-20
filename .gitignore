@@ -10,6 +10,12 @@ data/
 tools/
 kekka/
 *.log
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
 .DS_Store
 ._*
 kekka_actions/

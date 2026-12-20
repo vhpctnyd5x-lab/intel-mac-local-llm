@@ -10,7 +10,7 @@
     ・大きさは 6MB まで。本文は 4,000字までに刈る（頭脳の読み込みが遅いので）。
 """
 from __future__ import annotations
-import re, os, sys, time, html, ipaddress, socket
+import re, os, sys, time, html, ipaddress, socket, http.client, ssl
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, quote, quote_plus, urljoin, urlsplit
 import urllib.error
@@ -53,21 +53,97 @@ def aizu_sagasu(text: str) -> bool:
     return not bool(_URL.search(text)) and bool(_SAGASU_AIZU.search(text))
 
 
-def _anzen_na_url(url: str) -> str | None:
-    u = urlsplit(url)
-    if u.scheme not in ("http", "https"):
-        return "http(s) だけ"
-    host = (u.hostname or "").lower()
-    if not host or host in ("localhost",) or host.endswith(".local"):
-        return "自分の機械には行かない"
+def _resolve_public_url(url: str) -> tuple[str | None, str | None, int | None, list[str] | None]:
+    """URL を検査し、接続時に再 DNS 解決しないための公開 IP を返す。"""
+    if not isinstance(url, str):
+        return "URL が正しくありません", None, None, None
     try:
-        for fam, _, _, _, sa in socket.getaddrinfo(host, None):
-            ip = ipaddress.ip_address(sa[0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-                return "内側のアドレスには行かない"
+        u = urlsplit(url)
+        host = (u.hostname or "").lower()
+        port = u.port if u.port is not None else (443 if u.scheme == "https" else 80)
+    except ValueError:
+        return "URL が正しくありません", None, None, None
+    if u.scheme not in ("http", "https"):
+        return "http(s) だけ", None, None, None
+    if not host or u.username is not None or u.password is not None or host == "localhost" or host.endswith(".local"):
+        return "自分の機械には行かない", None, None, None
+    try:
+        answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror:
-        return "そのホストが見つからない"
-    return None
+        return "そのホストが見つからない", None, None, None
+    addresses = []
+    for _, _, _, _, sockaddr in answers:
+        try:
+            ip = ipaddress.ip_address(sockaddr[0].split("%", 1)[0])
+        except ValueError:
+            return "そのホストのアドレスが正しくありません", None, None, None
+        if not ip.is_global:
+            return "内側のアドレスには行かない", None, None, None
+        address = str(ip)
+        if address not in addresses:
+            addresses.append(address)
+    if not addresses:
+        return "そのホストが見つからない", None, None, None
+    return None, host, port, addresses
+
+
+def _anzen_na_url(url: str) -> str | None:
+    return _resolve_public_url(url)[0]
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, host, *, addresses, **kwargs):
+        super().__init__(host, **kwargs)
+        self.addresses = addresses
+
+    def connect(self):
+        last_error = None
+        for address in self.addresses:
+            try:
+                self.sock = socket.create_connection((address, self.port), self.timeout, self.source_address)
+                return
+            except OSError as error:
+                last_error = error
+        if last_error:
+            raise last_error
+        raise OSError("そのホストに接続できません")
+
+class _PinnedHTTPSConnection(_PinnedHTTPConnection):
+    def connect(self):
+        last_error = None
+        raw_socket = None
+        for address in self.addresses:
+            try:
+                raw_socket = socket.create_connection((address, self.port), self.timeout, self.source_address)
+                break
+            except OSError as error:
+                last_error = error
+        if raw_socket is None:
+            if last_error:
+                raise last_error
+            raise OSError("そのホストに接続できません")
+        try:
+            self.sock = ssl.create_default_context().wrap_socket(raw_socket, server_hostname=self.host)
+        except Exception:
+            raw_socket.close()
+            raise
+
+
+def _open_pinned(handler, req, connection_class):
+    error, _, _, addresses = _resolve_public_url(req.full_url)
+    if error:
+        raise urllib.error.HTTPError(req.full_url, 403, error, None, None)
+    return handler.do_open(connection_class, req, addresses=addresses)
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return _open_pinned(self, req, _PinnedHTTPConnection)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return _open_pinned(self, req, _PinnedHTTPSConnection)
 
 
 class _AnzenRedirect(urllib.request.HTTPRedirectHandler):
@@ -82,7 +158,9 @@ class _AnzenRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, saki)
 
 
-_OPENER = urllib.request.build_opener(_AnzenRedirect)
+_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}), _AnzenRedirect, _PinnedHTTPHandler, _PinnedHTTPSHandler
+)
 
 
 class _Nuki(HTMLParser):
