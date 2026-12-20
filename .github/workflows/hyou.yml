@@ -11,7 +11,7 @@ on:
   push:
     branches: ['hyou-*']   # hakaru=3問 / hakaru-zenbu=128問 / 末尾 -f1,-f2 で深さ / -m2507 で頭脳を 2507 版に / -k で数え上げ電卓あり / -t で似た手本あり / -j で時刻電卓 / -n で並べ方・順位の電卓 / -s で選び方の電卓 / -l で LoRA（lora/tehon-lora.gguf）を乗せる / -d9 で自作テストC / -c で計算も電卓 / -d8 で 8段（新しい物差し）
 permissions:
-  contents: write
+  contents: read
 jobs:
   hakaru:
     strategy:
@@ -50,6 +50,8 @@ jobs:
     needs: hakaru
     if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     concurrency: kekka
     steps:
       - uses: actions/checkout@v4

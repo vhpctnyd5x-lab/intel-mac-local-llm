@@ -8,7 +8,7 @@ on:
   push:
     branches: ['koushiki-*']
 permissions:
-  contents: write
+  contents: read
 jobs:
   hakaru:
     strategy:
@@ -39,6 +39,8 @@ jobs:
     needs: hakaru
     if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     concurrency: kekka
     steps:
       - uses: actions/checkout@v4

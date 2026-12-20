@@ -15,7 +15,7 @@ on:
   push:
     branches: ['hakaru*']   # MiMo: -m9q4/-m9iq4/-m9iq3 -xmi9v -g5。新MoE: -q36/-orn -xq36v/-xq36vp -e<N>
 permissions:
-  contents: write
+  contents: read
 jobs:
   hakaru:
     strategy:
@@ -43,6 +43,8 @@ jobs:
     needs: hakaru
     if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     # concurrency は使わない: 同じ組で待ちが2つ以上になると GitHub が古い方を取り消し、結果が積まれない（9/24 実験5本を失った）。
     # 代わりに下で「取り直して積み直す」を何度もやり直す。
     steps:
