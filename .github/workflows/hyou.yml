@@ -52,6 +52,8 @@ jobs:
     needs: hakaru
     if: always()
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     concurrency: kekka
     permissions:
       contents: write
