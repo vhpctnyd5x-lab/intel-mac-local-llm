@@ -129,9 +129,9 @@ class _PinnedHTTPSConnection(_PinnedHTTPConnection):
                 raise last_error
             raise OSError("そのホストに接続できません")
         try:
-            self.sock = ssl.create_default_context().wrap_socket(
-                raw_socket, server_hostname=self.host
-            )
+            context = ssl.create_default_context()
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
+            self.sock = context.wrap_socket(raw_socket, server_hostname=self.host)
         except Exception:
             raw_socket.close()
             raise
@@ -288,13 +288,24 @@ def _honbun(raw: str) -> tuple[str, str]:
     return dai, "\n".join(lines)
 
 
+def _host_matches_domain(url: str, domain: str) -> bool:
+    try:
+        host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return False
+    return host == domain or host.endswith("." + domain)
+
+
 def _ddg_no_saki(href: str) -> str:
     """DuckDuckGo の中継 URL から、実際の行き先だけを取り出す。"""
     href = html.unescape((href or "").strip())
     if href.startswith("//"):
         href = "https:" + href
-    u = urlsplit(href)
-    if (u.hostname or "").lower().endswith("duckduckgo.com") and u.path.startswith("/l/"):
+    try:
+        u = urlsplit(href)
+    except ValueError:
+        return href
+    if _host_matches_domain(href, "duckduckgo.com") and u.path.startswith("/l/"):
         href = (parse_qs(u.query).get("uddg") or [""])[0]
     return href.strip()
 
@@ -304,14 +315,23 @@ def _ddg_no_saki(href: str) -> str:
 _FUSAGARI = [0.0]           # DDG が関門を出した時刻
 _FUSAGARI_BYOU = 600
 _WIKI_UA = "kernel-ai/1.0 (local research; +https://github.com/vhpctnyd5x-lab/intel-mac-local-llm)"
-_TOI_GO = re.compile(r"(は|が|を|で|に|の)?(何|なに|どこ|誰|だれ|いつ|どの|どれ|どう|いくら|いくつ|なぜ)[^、。]*$")
-
-
 def _toi_seiri(q: str) -> str:
     """「富士山の標高は何メートル？」→「富士山の標高」。百科事典の検索は問いの語が邪魔になる。"""
-    q = re.sub(r"[？?。]+$", "", (q or "").strip())
-    q2 = _TOI_GO.sub("", q).strip()
-    q2 = re.sub(r"(ですか|でしょうか|ますか|か|は)$", "", q2).strip()
+    q = (q or "").strip().rstrip("？?。").strip()
+    tail_start = max(q.rfind("、"), q.rfind("。")) + 1
+    tail = q[tail_start:]
+    markers = ("何", "なに", "どこ", "誰", "だれ", "いつ", "どの", "どれ", "どう", "いくら", "いくつ", "なぜ")
+    positions = [tail.find(marker) for marker in markers if tail.find(marker) >= 0]
+    q2 = q
+    if positions:
+        start = tail_start + min(positions)
+        if start > 0 and q[start - 1] in "はがをでにの":
+            start -= 1
+        q2 = q[:start].strip()
+    for suffix in ("ですか", "でしょうか", "ますか", "か", "は"):
+        if q2.endswith(suffix):
+            q2 = q2[:-len(suffix)].strip()
+            break
     return q2 or q
 
 
@@ -501,7 +521,10 @@ def shiraberu(text: str, iu=None, timeout: int = 150) -> dict:
                        (i, dai, url, batsu[:SAGASU_BATSU_JI]))
     # ★ 2026-09-17: 検索の抜粋（DuckDuckGo は短い）に 百科事典の冒頭 3件を足す（1秒・約600トークン）。
     #   抜粋だけで答えられる率が上がり、ページ本文を読む 2分を省ける
-    if not any("wikipedia.org" in u for _d, u, _b in kekka):
+    if not any(
+        _host_matches_domain(url, "wikipedia.org")
+        for _d, url, _b in kekka
+    ):
         for dai, url, batsu in _wiki_sagasu(query, 10, "ja")[:3]:
             shiryou.append("百科事典: %s\nURL: %s\n冒頭: %s" % (dai, url, batsu[:SAGASU_BATSU_JI]))
 

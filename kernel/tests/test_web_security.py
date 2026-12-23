@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import socket
 import unittest
+from urllib.parse import quote
 from unittest.mock import MagicMock, patch
 
 import web
@@ -16,6 +17,23 @@ def dns_answer(address: str, port: int = 80):
 
 
 class WebSecurityTests(unittest.TestCase):
+    def test_question_cleanup_handles_long_untrusted_text_and_preserves_simple_queries(self):
+        self.assertEqual(web._toi_seiri("富士山の標高は何メートルですか？"), "富士山の標高")
+        self.assertEqual(web._toi_seiri("日本の首都"), "日本の首都")
+        long_query = "何" * 100_000
+        self.assertEqual(len(web._toi_seiri(long_query)), len(long_query))
+
+    def test_duckduckgo_redirect_unwrap_requires_the_real_host(self):
+        target = "https://example.test/article"
+        genuine = "https://links.duckduckgo.com/l/?uddg=" + quote(target, safe="")
+        fake = "https://evilduckduckgo.com/l/?uddg=" + quote(target, safe="")
+
+        self.assertEqual(web._ddg_no_saki(genuine), target)
+        self.assertEqual(web._ddg_no_saki(fake), fake)
+        self.assertTrue(web._host_matches_domain("https://ja.wikipedia.org/wiki/X", "wikipedia.org"))
+        self.assertFalse(web._host_matches_domain("https://wikipedia.org.attacker.test/", "wikipedia.org"))
+        self.assertFalse(web._host_matches_domain("http://[invalid/", "wikipedia.org"))
+
     def test_rejects_private_address_returned_during_connection_resolution(self):
         with patch.object(
             web.socket,
@@ -52,6 +70,21 @@ class WebSecurityTests(unittest.TestCase):
         with patch.object(web.socket, "create_connection", return_value=MagicMock()) as connect:
             connection_class("example.test", addresses=["8.8.8.8"], timeout=3).connect()
         connect.assert_called_once_with(("8.8.8.8", 80), 3, None)
+
+    def test_https_connection_requires_tls_12_or_newer(self):
+        connection = web._PinnedHTTPSConnection(
+            "example.test", addresses=["8.8.8.8"], timeout=3
+        )
+        raw_socket = MagicMock()
+        context = MagicMock()
+        with patch.object(web.socket, "create_connection", return_value=raw_socket):
+            with patch.object(web.ssl, "create_default_context", return_value=context):
+                connection.connect()
+
+        self.assertEqual(context.minimum_version, web.ssl.TLSVersion.TLSv1_2)
+        context.wrap_socket.assert_called_once_with(
+            raw_socket, server_hostname="example.test"
+        )
 
 
 if __name__ == "__main__":

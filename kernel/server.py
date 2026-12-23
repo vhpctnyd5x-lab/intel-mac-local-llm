@@ -1257,14 +1257,21 @@ def _allowed(path):
     """
     if not path:
         return False
-    ap = os.path.abspath(os.path.expanduser(path))
+    try:
+        ap = os.path.realpath(os.path.expanduser(path))
+    except (OSError, TypeError, ValueError):
+        return False
     home = os.path.expanduser("~")
     ok = [os.path.join(home, "Desktop"), os.path.join(home, "Downloads"),
           os.path.join(home, "Documents"),
           os.path.join(home, "Library", "Application Support", "kernel-ai"),
           HERE]
-    return any(ap == d or ap.startswith(d + os.sep) for d in ok) \
-        and os.path.exists(ap)
+    roots = [os.path.realpath(d) for d in ok]
+    try:
+        inside_root = any(os.path.commonpath((ap, root)) == root for root in roots)
+    except ValueError:
+        return False
+    return inside_root and os.path.exists(ap)
 
 
 def _artifacts(limit=40):

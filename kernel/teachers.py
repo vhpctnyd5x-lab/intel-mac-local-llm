@@ -36,6 +36,7 @@ OLLAMA_ENV = {
     "OLLAMA_MODELS": "/Volumes/Mac Windows/LocalAI/ollama-models",
     "OLLAMA_NOPRUNE": "1",
 }
+_SAFE_MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}")
 
 # 手元の llama-server（本家 llama.cpp）。OpenAI 互換の口を叩く。
 #   ik_llama.cpp の llama-server は連続要求で 12 件目から空を返すので使わない（実測・2026-09-06）。
@@ -371,8 +372,8 @@ def _build_cmd(teacher: str, prompt: str, system: str, effort: str = ""):
     kind, model = teacher.split(":", 1)
     kind = kind.strip().lower()
     model = model.strip()
-    if not model:
-        raise ValueError("モデル名が空: %r" % teacher)
+    if not _SAFE_MODEL_ID.fullmatch(model):
+        raise ValueError("モデル名が不正です")
 
     if kind == "groq":
         if not os.path.exists(GROQ_SH):
@@ -938,6 +939,7 @@ def _ask_once(teacher: str, prompt: str, system: str = "", timeout: int = 25,
     try:
         cp = subprocess.run(
             argv,
+            shell=False,
             capture_output=True,
             text=True,
             timeout=timeout,

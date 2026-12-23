@@ -1816,7 +1816,7 @@ def _csv_problems(content, request, read_contents, found, fixed=None):
         return []
     problems = []
     repair, sure = {}, True   # 直せる所（行, 列）→ 正しい値。どちらが正しいか分からない違いがあれば直した中身は出さない
-    named = re.search(r"列は\s*([^\s、。]+(?:,[^\s、。]+)+)|([^\s、。「」]+(?:,[^\s、。「」]+)+)\s*の(?:順|列)", unicodedata.normalize("NFKC", request))
+    named = re.search(r"列は\s*([^,\s、。]+(?:,[^,\s、。]+)+)|([^,\s、。「」]+(?:,[^,\s、。「」]+)+)\s*の(?:順|列)", unicodedata.normalize("NFKC", request))
     wanted = (named.group(1) or named.group(2)).split(",") if named else []
     if wanted and rows[0] != wanted:
         problems.append("1行目が列名（" + ",".join(wanted) + "）になっていません")
