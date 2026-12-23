@@ -46,6 +46,9 @@ class URLSafetyTests(unittest.TestCase):
         context.return_value.wrap_socket.assert_called_once_with(
             raw_socket, server_hostname="example.test"
         )
+        self.assertEqual(
+            context.return_value.minimum_version, web.ssl.TLSVersion.TLSv1_2
+        )
 
     def test_tries_only_validated_addresses_until_one_connects(self):
         private_answer = (OSError("unreachable"), MagicMock())

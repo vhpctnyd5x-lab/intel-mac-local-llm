@@ -163,8 +163,10 @@ def _title_of(request, code):
     「落ちてくるブロックを、そろったら消すゲームを作っ.html」
     のような、途中で切れた名前になっていた
     """
-    m = re.search(r"<title>(.*?)</title>", code, re.I | re.S)
-    t = m.group(1).strip() if (m and m.group(1).strip()) else request
+    opening = re.search(r"<title>", code, re.I)
+    closing = re.search(r"</title>", code[opening.end():], re.I) if opening else None
+    title = code[opening.end():opening.end() + closing.start()].strip() if closing else ""
+    t = title or request
     t = re.sub(r"[\\/:*?\"<>|\n]", "", t).strip()
     for _ in range(3):
         t2 = _TRIM.sub("", t).strip("、。 　")

@@ -494,6 +494,8 @@ _ATESAKI2 = re.compile(r"^[「『](?P<body>.+?)[」』]\s*(と|を)?\s*(?P<to>[^
 
 
 def _atesaki(text):
+    if len(text) > 4096:
+        return None, None
     m = _ATESAKI.search(text) or _ATESAKI2.search(text)
     return (m.group("to"), m.group("body")) if m else (None, None)
 

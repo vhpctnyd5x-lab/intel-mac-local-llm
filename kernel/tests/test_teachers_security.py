@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import teachers
@@ -24,6 +25,17 @@ class TeacherCommandSecurityTests(unittest.TestCase):
         self.assertEqual(argv[0], "bash")
         self.assertEqual(argv[3], "openai/gpt-oss-120b")
         self.assertEqual(argv[-1], "prompt;not-a-shell-command")
+
+    def test_external_teacher_executes_argv_without_a_shell(self):
+        argv = ["bash", "/trusted/helper.sh", "-m", "model", "prompt;data"]
+        result = SimpleNamespace(returncode=0, stdout="ok", stderr="")
+        with patch.object(teachers, "_build_cmd", return_value=(argv, {})):
+            with patch.object(teachers.subprocess, "run", return_value=result) as run:
+                response = teachers._ask_once("groq:model", "prompt;data")
+
+        self.assertIsNone(response["error"])
+        self.assertEqual(run.call_args.args[0], argv)
+        self.assertIs(run.call_args.kwargs["shell"], False)
 
 
 if __name__ == "__main__":

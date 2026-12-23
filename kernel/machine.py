@@ -1106,10 +1106,12 @@ def _zairyou(name, text, low):
                 slots["言語"] = m2.group(1)
         else:
             # 「python で ◯◯ を動かして」の ◯◯
-            m3 = _re.search(
-                r"(?:python|パイソン|javascript|ジャバスクリプト|js|node|"
-                r"シェル|shell|bash|applescript)\s*(?:で|を)?\s*(.+?)"
-                r"\s*(?:を)?\s*(?:うごか|動か|実行|走らせ|試し)", text, _re.I)
+            m3 = None
+            if len(text) <= 4096:
+                m3 = _re.search(
+                    r"(?:python|パイソン|javascript|ジャバスクリプト|js|node|"
+                    r"シェル|shell|bash|applescript)\s*(?:で|を)?\s*(.+?)"
+                    r"\s*(?:を)?\s*(?:うごか|動か|実行|走らせ|試し)", text, _re.I)
             if not m3:
                 return None
             slots["コード"] = m3.group(1).strip()

@@ -314,7 +314,9 @@ def erabu(toi, tsukau=("kazoeru", "jikan", "narabe", "erabi")):
     if "narabe" in tsukau and re.search(r"並|隣|列|席|順位|順番", toi) and re.search(r"何通り|何位|何番目", toi):
         return "narabe"
     # 時刻は「9時20分」。「2時間15分」（長さ）は時刻ではない（9/23 自作テストB の単位問題で取り違えた）
-    if "jikan" in tsukau and len(re.findall(r"\d+時(?!間)(?:\d+分)?", toi)) >= 2 and re.search(r"何分|何時間", toi):
+    if ("jikan" in tsukau and len(toi) <= 4096
+            and len(re.findall(r"\d+時(?!間)(?:\d+分)?", toi)) >= 2
+            and re.search(r"何分|何時間", toi)):
         return "jikan"
     if "kazoeru" in tsukau and "何通り" in toi and not re.search(r"並べ|並び|隣|列に|一列|席|選", toi):
         return "kazoeru"

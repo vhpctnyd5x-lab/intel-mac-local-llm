@@ -46,6 +46,17 @@ import settings as S
 _STEP = re.compile(r"(?:、|，|。|\s)*(?:そのあと|その後|それから|次に|つぎに|"
                    r"そして|あと|さらに)(?:、|，|\s)*|(?:してから|したあと|した後)")
 
+_MATH_MATCH = re.compile(
+    r"([0-9０-９(（][0-9０-９.．()（）+＋\-−×*÷/\s]*[0-9０-９)）])"
+    r"\s*(?:を)?\s*(?:計算|求め)")
+_MAX_REGEX_INPUT = 4096
+
+
+def _math_expression_match(text):
+    if len(text) > _MAX_REGEX_INPUT:
+        return None
+    return _MATH_MATCH.search(text)
+
 
 def split_steps(text):
     """多段の命令を、順番の並びに分ける。分けられなければ1つのまま返す"""
@@ -121,7 +132,7 @@ def _dougu(text, ctx):
     try:
         import kazoeru, web, tanmatsu, shigoto, sousa
         count_tool = _count_tool()
-        math_match = re.search(r"([0-9０-９(（][0-9０-９.．()（）+＋\-−×*÷/\s]*[0-9０-９)）])\s*(?:を)?\s*(?:計算|求め)", text)
+        math_match = _math_expression_match(text)
         if math_match:
             expr = math_match.group(1).translate(str.maketrans("０１２３４５６７８９（）×÷－＋．", "0123456789()*/-+."))
             na = "計算"

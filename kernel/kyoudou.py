@@ -1638,7 +1638,10 @@ def _requested_path(request: str) -> Path | None:
         raw = match.group(1).strip()
         if raw.startswith(("~/", "/")):
             return Path(os.path.expanduser(raw))
-    path_match = re.search(r"(?<![\w:/])(?:~(?:/[^\s、。？！?！,;]*)?|/(?!/)(?:[^\s、。？！?！,;]+/?)+)", text)
+    path_match = re.search(
+        r"(?<![\w:/])(?:~(?:/[^\s、。？！?！,;]*)?|/(?!/)"
+        r"(?:[^\s、。？！?！,;/]+(?:/[^\s、。？！?！,;/]+)*/?))",
+        text)
     if not path_match:
         return None
     raw = path_match.group(0).rstrip(".。？！?！,;:）)]}")

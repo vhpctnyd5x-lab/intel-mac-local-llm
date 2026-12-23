@@ -16,6 +16,7 @@ import re
 
 _YOUBI = "月火水木金土日"
 _KAN = {"〇": 0, "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_MAX_TEXT_LENGTH = 4096
 
 
 def _kazu(s: str) -> int | None:
@@ -135,7 +136,7 @@ def _jikan(text: str, ima: _dt.datetime) -> str | None:
 def kotae(text: str, kyou: _dt.date | None = None, ima: _dt.datetime | None = None) -> str | None:
     """日付・時刻の問いに答える。暦の問いでなければ None。"""
     text = (text or "").strip()
-    if not text:
+    if not text or len(text) > _MAX_TEXT_LENGTH:
         return None
     ima = ima or _dt.datetime.now()
     kyou = kyou or ima.date()
